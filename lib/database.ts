@@ -9,9 +9,11 @@ const dbConfig = {
   password: process.env.DB_PASSWORD || "",
   database: process.env.DB_NAME || "smsi_platform",
   ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
+  // Valid mysql2 pool options
+  waitForConnections: true,
   connectionLimit: 10,
-  acquireTimeout: 60000,
-  timeout: 60000,
+  queueLimit: 0,
+  connectTimeout: 60000,
 }
 
 // Create connection pool for better performance

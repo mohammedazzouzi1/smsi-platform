@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { QuizModel } from "@/lib/models/Quiz"
 import { ResultModel } from "@/lib/models/Result"
 import { ModuleModel } from "@/lib/models/Module"
+import { UserModel } from "@/lib/models/User"
 import { requireAuth } from "@/lib/middleware/auth"
 import { z } from "zod"
 
@@ -83,6 +84,15 @@ export const POST = requireAuth(async (request) => {
       passed,
       time_spent_minutes,
     })
+
+    // Gamification: award XP and update streak
+    try {
+      const xpEarned = Math.max(1, Math.round((earnedPoints / Math.max(totalPoints, 1)) * 100))
+      await UserModel.addXp(user!.userId, xpEarned)
+      await UserModel.updateStreakOnActivity(user!.userId)
+    } catch (e) {
+      console.warn("Gamification update failed (non-blocking)", e)
+    }
 
     return NextResponse.json({
       result: {

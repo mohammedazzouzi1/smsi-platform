@@ -6,6 +6,7 @@ import { ResultModel } from "@/lib/models/Result"
 import { CertificateGenerator } from "@/lib/pdf-generator"
 import { requireAuth } from "@/lib/middleware/auth"
 import { z } from "zod"
+import { badRequest, notFound, serverError } from "@/lib/http"
 
 const generateCertificateSchema = z.object({
   module_id: z.number(),
@@ -18,34 +19,24 @@ export const POST = requireAuth(async (request) => {
 
     // Validate input
     const validation = generateCertificateSchema.safeParse(body)
-    if (!validation.success) {
-      return NextResponse.json({ error: "Invalid request data" }, { status: 400 })
-    }
+    if (!validation.success) return badRequest("Invalid request data", validation.error.errors)
 
     const { module_id } = validation.data
 
     // Get user data
     const userData = await UserModel.findById(user!.userId)
-    if (!userData) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
-    }
+    if (!userData) return notFound("User not found")
 
     // Get module data
     const moduleData = await ModuleModel.findById(module_id)
-    if (!moduleData) {
-      return NextResponse.json({ error: "Module not found" }, { status: 404 })
-    }
+    if (!moduleData) return notFound("Module not found")
 
     // Get result data
     const result = await ResultModel.findByUserAndModule(user!.userId, module_id)
-    if (!result) {
-      return NextResponse.json({ error: "No quiz result found for this module" }, { status: 404 })
-    }
+    if (!result) return notFound("No quiz result found for this module")
 
     // Check if user passed the quiz
-    if (!result.passed) {
-      return NextResponse.json({ error: "Certificate not available - quiz not passed" }, { status: 400 })
-    }
+    if (!result.passed) return badRequest("Certificate not available - quiz not passed")
 
     // Generate certificate ID
     const certificateId = CertificateGenerator.generateCertificateId(
@@ -64,8 +55,19 @@ export const POST = requireAuth(async (request) => {
       certificateId,
     }
 
+    // Persist certificate code (use generated certificateId)
+    await ResultModel.setCertificateCode(user!.userId, module_id, certificateId)
+
     // Generate PDF
-    const pdf = CertificateGenerator.generateCertificate(certificateData)
+    const pdf = CertificateGenerator.generateCertificate(certificateData, {
+      config: {
+        brandName: process.env.CERT_BRAND_NAME || undefined,
+        brandInitials: process.env.CERT_BRAND_INITIALS || undefined,
+        subtitle: process.env.CERT_SUBTITLE || undefined,
+        signatoryName: process.env.CERT_SIGNATORY || undefined,
+        dateFormat: process.env.CERT_DATE_FORMAT || undefined,
+      },
+    })
 
     // Mark certificate as generated in database
     await ResultModel.markCertificateGenerated(user!.userId, module_id)
@@ -83,6 +85,6 @@ export const POST = requireAuth(async (request) => {
     })
   } catch (error) {
     console.error("Generate certificate error:", error)
-    return NextResponse.json({ error: "Failed to generate certificate" }, { status: 500 })
+    return serverError("Failed to generate certificate")
   }
 })

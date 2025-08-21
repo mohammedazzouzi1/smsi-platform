@@ -78,3 +78,26 @@ export function validateEmail(email: string): boolean {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   return emailRegex.test(email)
 }
+
+// ----- 2FA login ticket helpers -----
+interface LoginTicketPayload {
+  type: "2fa"
+  userId: number
+  iat?: number
+  exp?: number
+}
+
+export function generateLoginTicket(userId: number, ttlSeconds = 300): string {
+  const payload: LoginTicketPayload = { type: "2fa", userId }
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: ttlSeconds })
+}
+
+export function verifyLoginTicket(token: string): { valid: boolean; userId?: number } {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as LoginTicketPayload
+    if (decoded.type !== "2fa") return { valid: false }
+    return { valid: true, userId: decoded.userId }
+  } catch (e) {
+    return { valid: false }
+  }
+}

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server"
 import { ResultModel } from "@/lib/models/Result"
 import { requireAuth } from "@/lib/middleware/auth"
+import { serverError } from "@/lib/http"
 
 export const GET = requireAuth(async (request) => {
   try {
@@ -19,10 +20,11 @@ export const GET = requireAuth(async (request) => {
         score: cert.score,
         completed_at: cert.completed_at,
         certificate_generated: cert.certificate_generated,
+        certificate_code: (cert as any).certificate_code || null,
       })),
     })
   } catch (error) {
     console.error("Get certificates error:", error)
-    return NextResponse.json({ error: "Failed to fetch certificates" }, { status: 500 })
+    return serverError("Failed to fetch certificates")
   }
 })

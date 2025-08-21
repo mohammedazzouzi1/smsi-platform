@@ -12,6 +12,8 @@ export interface Result {
   time_spent_minutes: number
   certificate_generated: boolean
   completed_at: Date
+  certificate_code?: string | null
+  certificate_verified_at?: Date | null
 }
 
 export interface CreateResultData {
@@ -91,8 +93,14 @@ export class ResultModel {
     return executeQuerySingle<Result>(query, [userId, moduleId])
   }
 
+  // Find result by certificate code
+  static async findByCertificateCode(code: string): Promise<Result | null> {
+    const query = "SELECT * FROM results WHERE certificate_code = ?"
+    return executeQuerySingle<Result>(query, [code])
+  }
+
   // Get all results for a user
-  static async findByUserId(userId: number): Promise<Result[]> {
+  static async findByUserId(userId: number): Promise<Array<Result & { module_title: string }>> {
     const query = `
       SELECT r.*, m.title as module_title
       FROM results r
@@ -100,7 +108,7 @@ export class ResultModel {
       WHERE r.user_id = ?
       ORDER BY r.completed_at DESC
     `
-    return executeQuery<any>(query, [userId])
+    return executeQuery<Result & { module_title: string }>(query, [userId])
   }
 
   // Get user progress summary
@@ -137,6 +145,18 @@ export class ResultModel {
     await executeQuery(query, [userId, moduleId])
   }
 
+  // Set or update certificate code for a result
+  static async setCertificateCode(userId: number, moduleId: number, code: string): Promise<void> {
+    const query = "UPDATE results SET certificate_code = ? WHERE user_id = ? AND module_id = ?"
+    await executeQuery(query, [code, userId, moduleId])
+  }
+
+  // Optionally mark a certificate as verified (e.g., after manual review)
+  static async markCertificateVerifiedByCode(code: string): Promise<void> {
+    const query = "UPDATE results SET certificate_verified_at = CURRENT_TIMESTAMP WHERE certificate_code = ?"
+    await executeQuery(query, [code])
+  }
+
   // Get leaderboard (top performers)
   static async getLeaderboard(limit = 10): Promise<any[]> {
     const query = `
@@ -149,7 +169,7 @@ export class ResultModel {
         SUM(r.time_spent_minutes) as total_time_spent
       FROM users u
       JOIN results r ON u.id = r.user_id
-      WHERE u.role = 'user'
+      WHERE u.role = 'user' AND COALESCE(u.leaderboard_opt_in, TRUE) = TRUE
       GROUP BY u.id, u.name, u.email
       HAVING completed_modules > 0
       ORDER BY passed_modules DESC, average_score DESC

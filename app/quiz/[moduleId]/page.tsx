@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { ArrowLeft, CheckCircle, AlertCircle, Timer } from "lucide-react"
 import Link from "next/link"
+import { useI18n } from "@/lib/i18n"
 
 interface QuizQuestion {
   id: number
@@ -40,6 +41,7 @@ export default function QuizPage() {
   const router = useRouter()
   const params = useParams()
   const moduleId = params.moduleId as string
+  const { t } = useI18n()
 
   const [quizData, setQuizData] = useState<QuizData | null>(null)
   const [currentQuestion, setCurrentQuestion] = useState(0)
@@ -74,9 +76,7 @@ export default function QuizPage() {
   const fetchQuiz = async () => {
     try {
       const response = await fetch(`/api/quiz/${moduleId}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
+        credentials: "include",
       })
 
       if (!response.ok) {
@@ -148,8 +148,8 @@ export default function QuizPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
+        credentials: "include",
         body: JSON.stringify({
           module_id: Number.parseInt(moduleId),
           answers: finalAnswers,
@@ -163,7 +163,12 @@ export default function QuizPage() {
 
       const result = await response.json()
 
-      // Redirect to results page with data
+      // Persist details for post-quiz review on results page
+      try {
+        sessionStorage.setItem(`quizResults:${moduleId}`, JSON.stringify(result))
+      } catch {}
+
+      // Redirect to results page with summary in query for shareability
       router.push(`/quiz/${moduleId}/results?score=${result.result.score}&passed=${result.result.passed}`)
     } catch (error) {
       setError("Failed to submit quiz")
@@ -199,7 +204,7 @@ export default function QuizPage() {
               <Link href="/dashboard">
                 <Button variant="outline" className="w-full bg-transparent">
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Dashboard
+                  {t("backToDashboard")}
                 </Button>
               </Link>
             </div>
@@ -218,9 +223,9 @@ export default function QuizPage() {
       <header className="bg-white border-b">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-gray-900">{quizData.module.title} - Quiz</h1>
+            <h1 className="text-xl font-bold text-gray-900">{quizData.module.title} - {t("quiz")}</h1>
             <p className="text-sm text-gray-600">
-              Question {currentQuestion + 1} of {quizData.questions.length}
+              {t("questionNumber")} {currentQuestion + 1} {t("of")} {quizData.questions.length}
             </p>
           </div>
           <div className="flex items-center space-x-4">
@@ -231,7 +236,7 @@ export default function QuizPage() {
             <Link href="/dashboard">
               <Button variant="outline" size="sm">
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                Exit Quiz
+                {t("exitQuiz")}
               </Button>
             </Link>
           </div>
@@ -242,8 +247,8 @@ export default function QuizPage() {
         {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-gray-600">Progress</span>
-            <span className="text-sm text-gray-500">{Math.round(progress)}% Complete</span>
+            <span className="text-sm font-medium text-gray-600">{t("progress")}</span>
+            <span className="text-sm text-gray-500">{Math.round(progress)}{t("completePercent")}</span>
           </div>
           <Progress value={progress} className="w-full" />
         </div>
@@ -253,11 +258,11 @@ export default function QuizPage() {
           <CardHeader>
             <div className="flex items-start justify-between">
               <div className="flex-1">
-                <CardTitle className="text-xl mb-2">Question {currentQuestion + 1}</CardTitle>
+                <CardTitle className="text-xl mb-2">{t("questionNumber")} {currentQuestion + 1}</CardTitle>
                 <CardDescription className="text-lg text-gray-900 font-medium">{currentQ.question}</CardDescription>
               </div>
               <Badge variant="outline">
-                {currentQ.points} {currentQ.points === 1 ? "point" : "points"}
+                {currentQ.points} {currentQ.points === 1 ? t("point") : t("points")}
               </Badge>
             </div>
           </CardHeader>
@@ -289,26 +294,26 @@ export default function QuizPage() {
                 className="bg-transparent"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                Previous
+                {t("previous")}
               </Button>
 
               <div className="text-sm text-gray-500">
-                {currentQuestion + 1} of {quizData.questions.length}
+                {currentQuestion + 1} {t("of")} {quizData.questions.length}
               </div>
 
               <Button onClick={handleNextQuestion} disabled={selectedOption === null || submitting}>
                 {submitting ? (
                   <>
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Submitting...
+                    {t("submitting")}
                   </>
                 ) : currentQuestion === quizData.questions.length - 1 ? (
                   <>
                     <CheckCircle className="h-4 w-4 mr-2" />
-                    Submit Quiz
+                    {t("submitQuiz")}
                   </>
                 ) : (
-                  "Next Question"
+                  t("nextQuestion")
                 )}
               </Button>
             </div>
@@ -320,8 +325,7 @@ export default function QuizPage() {
           <Alert>
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
-              You need to score 80% or higher to pass this quiz and earn your certificate. Take your time and read each
-              question carefully.
+              {t("mustScore80")}
             </AlertDescription>
           </Alert>
         </div>

@@ -3,8 +3,8 @@
 import type React from "react"
 
 // Registration page with RGPD compliance and validation
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,21 +13,40 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Shield, Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { BackButton } from "@/components/ui/back-button"
+import { TurnstileCaptcha } from "@/components/security/Turnstile"
 
-export default function RegisterPage() {
+function RegisterPageInner() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
     confirmPassword: "",
     consent_rgpd: false,
+    verificationToken: "",
+    verificationCode: "",
   })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
+  const [verifyMsg, setVerifyMsg] = useState<string>("")
+  const [captchaToken, setCaptchaToken] = useState("")
+
+  // Prefill email/token from URL query (e.g., /register?email=...&token=...)
+  useEffect(() => {
+    const email = searchParams.get("email")
+    const token = searchParams.get("token")
+    setFormData((prev) => ({
+      ...prev,
+      email: email ?? prev.email,
+      verificationToken: token ?? prev.verificationToken,
+    }))
+  }, [searchParams])
 
   // Password strength validation
   const getPasswordStrength = (password: string) => {
@@ -51,10 +70,18 @@ export default function RegisterPage() {
     setError("")
 
     try {
+      const csrf = document.cookie
+        .split(";")
+        .map((s) => s.trim())
+        .find((c) => c.startsWith("csrf-token="))
+        ?.split("=")[1]
+
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(csrf ? { "x-csrf-token": csrf } : {}),
+          ...(captchaToken ? { "x-captcha-token": captchaToken } : {}),
         },
         body: JSON.stringify(formData),
       })
@@ -77,41 +104,136 @@ export default function RegisterPage() {
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    let next = value
+    if (name === "verificationCode") {
+      // keep only digits and limit to 6
+      next = value.replace(/\D+/g, "").slice(0, 6)
+    }
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: next,
     })
+  }
+
+  // Send verification LINK before registration
+  const requestVerificationLink = async () => {
+    setVerifyMsg("")
+    if (!formData.email) {
+      setVerifyMsg("Please enter your email first.")
+      return
+    }
+    try {
+      const csrf = document.cookie
+        .split(";")
+        .map((s) => s.trim())
+        .find((c) => c.startsWith("csrf-token="))
+        ?.split("=")[1]
+      const res = await fetch("/api/auth/verify/request", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "x-csrf-token": csrf } : {}),
+          ...(captchaToken ? { "x-captcha-token": captchaToken } : {}),
+        },
+        body: JSON.stringify({ email: formData.email, method: "link" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to send verification email")
+      setVerifyMsg("Verification email sent. Check your inbox for the link.")
+      // In dev, optionally capture link
+      if (data.verificationLink) {
+        setVerifyMsg(`Verification email sent. Dev link: ${data.verificationLink}`)
+      }
+    } catch (err) {
+      setVerifyMsg(err instanceof Error ? err.message : "Failed to send verification email")
+    }
+  }
+
+  // Send 6-digit verification CODE before registration
+  const requestVerificationCode = async () => {
+    setVerifyMsg("")
+    if (!formData.email) {
+      setVerifyMsg("Please enter your email first.")
+      return
+    }
+    try {
+      const csrf = document.cookie
+        .split(";")
+        .map((s) => s.trim())
+        .find((c) => c.startsWith("csrf-token="))
+        ?.split("=")[1]
+      const res = await fetch("/api/auth/verify/request", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "x-csrf-token": csrf } : {}),
+          ...(captchaToken ? { "x-captcha-token": captchaToken } : {}),
+        },
+        body: JSON.stringify({ email: formData.email, method: "code" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to send verification code")
+      setVerifyMsg("Verification code sent. Check your inbox for the 6-digit code.")
+      if (data.code) {
+        // Dev helper: show code in UI when running locally
+        setVerifyMsg(`Verification code sent. Dev code: ${data.code}`)
+      }
+    } catch (err) {
+      setVerifyMsg(err instanceof Error ? err.message : "Failed to send verification code")
+    }
   }
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background">
+        <header className="border-b border-border bg-white/60 dark:bg-card/50 backdrop-blur-md">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Shield className="h-6 w-6 text-blue-600" />
+              <span className="text-sm font-semibold text-foreground">SMSI Platform</span>
+            </div>
+            <ThemeToggle />
+          </div>
+        </header>
+        <div className="flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
             <div className="text-center">
               <CheckCircle className="h-16 w-16 text-green-600 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Registration Successful!</h2>
-              <p className="text-gray-600 mb-4">
+              <h2 className="text-2xl font-bold text-foreground mb-2">Registration Successful!</h2>
+              <p className="text-muted-foreground mb-4">
                 Your account has been created successfully. You will be redirected to the login page.
               </p>
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
             </div>
           </CardContent>
         </Card>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border bg-white/60 dark:bg-card/50 backdrop-blur-md">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Shield className="h-6 w-6 text-blue-600" />
+            <span className="text-sm font-semibold text-foreground">SMSI Platform</span>
+          </div>
+          <ThemeToggle />
+        </div>
+      </header>
+      <div className="w-full max-w-md mx-auto p-4">
+        <BackButton className="mb-4" />
         {/* Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center space-x-2 mb-4">
             <Shield className="h-8 w-8 text-blue-600" />
-            <h1 className="text-2xl font-bold text-gray-900">SMSI Platform</h1>
+            <h1 className="text-2xl font-bold text-foreground">SMSI Platform</h1>
           </div>
-          <p className="text-gray-600">Create your cybersecurity training account</p>
+          <p className="text-muted-foreground">Create your cybersecurity training account</p>
         </div>
 
         {/* Registration Form */}
@@ -125,6 +247,11 @@ export default function RegisterPage() {
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              {verifyMsg && (
+                <Alert>
+                  <AlertDescription>{verifyMsg}</AlertDescription>
                 </Alert>
               )}
 
@@ -154,6 +281,14 @@ export default function RegisterPage() {
                   placeholder="your.email@company.com"
                   className="w-full"
                 />
+                <div className="flex gap-2 justify-end">
+                  <Button type="button" variant="secondary" onClick={requestVerificationLink}>
+                    Send verification link
+                  </Button>
+                  <Button type="button" variant="outline" onClick={requestVerificationCode}>
+                    Send 6-digit code
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -220,6 +355,35 @@ export default function RegisterPage() {
               </div>
 
               <div className="space-y-2">
+                <Label htmlFor="verificationToken">Verification token (from link)</Label>
+                <Input
+                  id="verificationToken"
+                  name="verificationToken"
+                  type="text"
+                  value={formData.verificationToken}
+                  onChange={handleChange}
+                  placeholder="Paste the token from your email link"
+                  className="w-full"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="verificationCode">Verification code (6 digits)</Label>
+                <Input
+                  id="verificationCode"
+                  name="verificationCode"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="^[0-9]{6}$"
+                  maxLength={6}
+                  value={formData.verificationCode}
+                  onChange={handleChange}
+                  placeholder="Enter the 6-digit code from your email"
+                  className="w-full"
+                />
+              </div>
+
+              <div className="space-y-2">
                 <Label htmlFor="confirmPassword">Confirm Password</Label>
                 <div className="relative">
                   <Input
@@ -266,6 +430,9 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              {/* Captcha (conditionally rendered if site key present) */}
+              <TurnstileCaptcha onToken={setCaptchaToken} action="register" />
+
               <Button
                 type="submit"
                 className="w-full"
@@ -283,9 +450,9 @@ export default function RegisterPage() {
             </form>
 
             <div className="mt-6 text-center">
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-muted-foreground">
                 Already have an account?{" "}
-                <Link href="/login" className="text-blue-600 hover:text-blue-800 font-medium">
+                <Link href="/login" className="text-primary hover:opacity-90 font-medium">
                   Sign in here
                 </Link>
               </p>
@@ -295,7 +462,7 @@ export default function RegisterPage() {
 
         {/* Security Notice */}
         <div className="mt-6 text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             By creating an account, you agree to our cybersecurity training terms.
             <br />
             All data is encrypted and compliant with ISO 27001 and RGPD standards.
@@ -303,5 +470,13 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">Loading...</div>}>
+      <RegisterPageInner />
+    </Suspense>
   )
 }
