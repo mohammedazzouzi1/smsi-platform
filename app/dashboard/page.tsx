@@ -17,12 +17,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Shield, BookOpen, Award, Clock, CheckCircle, Play, LogOut, TrendingUp, Lightbulb } from "lucide-react"
+import { Shield, BookOpen, Award, Clock, CheckCircle, Play, LogOut, TrendingUp, Lightbulb, Lock } from "lucide-react"
 import { useI18n } from "@/lib/i18n"
 import LanguageSwitch from "@/components/language-switch"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ModuleCard } from "@/components/module-card"
 import { ThemeToggle } from "@/components/theme-toggle"
+import PuzzleCode from "@/components/mini-games/PuzzleCode"
+import NotificationsBell from "@/components/notifications/NotificationsBell"
 
 interface ModuleProgress {
   module_id: number
@@ -39,6 +41,7 @@ interface Module {
   description: string
   duration_minutes: number
   difficulty_level: "beginner" | "intermediate" | "advanced"
+  tier?: "free" | "pro"
   progress?: ModuleProgress
 }
 
@@ -47,11 +50,13 @@ export default function DashboardPage() {
   const { t } = useI18n()
   const [user, setUser] = useState<any | null>(null)
   const [modules, setModules] = useState<Module[]>([])
+  const [reco, setReco] = useState<Module[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [search, setSearch] = useState("")
   const [difficulty, setDifficulty] = useState<"all" | "beginner" | "intermediate" | "advanced">("all")
   const [completion, setCompletion] = useState<"all" | "completed" | "not_completed">("all")
+  const [planSlug, setPlanSlug] = useState<"free" | "plus" | "pro">("free")
 
   // Track last visited module in localStorage when user clicks a module card
   const getResumeModuleId = (): number | null => {
@@ -60,6 +65,18 @@ export default function DashboardPage() {
       return saved ? Number(saved) : null
     } catch {
       return null
+    }
+  }
+
+  const fetchRecommendations = async () => {
+    try {
+      const token = (typeof window !== 'undefined' && localStorage.getItem('token')) || ''
+      const res = await fetch('/api/recommendations', { headers: { authorization: `Bearer ${token}` } })
+      if (!res.ok) return
+      const data = await res.json()
+      setReco(data.items || [])
+    } catch (e) {
+      // silent best-effort
     }
   }
 
@@ -84,7 +101,23 @@ export default function DashboardPage() {
 
     // Fetch modules and progress
     fetchModules()
+    // Fetch recommendations (best-effort)
+    fetchRecommendations()
+    // Fetch current subscription/plan
+    fetchPlan()
   }, [router])
+
+  const fetchPlan = async () => {
+    try {
+      const res = await fetch("/api/subscriptions/me", { credentials: "include" })
+      if (!res.ok) return
+      const data = await res.json()
+      const slug = (data.subscription?.plan?.slug as "free" | "plus" | "pro") || "free"
+      setPlanSlug(slug)
+    } catch (e) {
+      // ignore and keep default free
+    }
+  }
 
   const fetchModules = async () => {
     try {
@@ -158,7 +191,7 @@ export default function DashboardPage() {
         <div className="container mx-auto px-4 py-8 space-y-8">
           <div className="grid md:grid-cols-4 gap-6">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="bg-white/70 dark:bg-card backdrop-blur-md border border-white/30 dark:border-white/10">
+              <Card key={i} className="bg-card text-card-foreground border border-border">
                 <CardHeader className="pb-2">
                   <Skeleton className="h-4 w-32" />
                 </CardHeader>
@@ -171,7 +204,7 @@ export default function DashboardPage() {
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} className="bg-white/70 dark:bg-card backdrop-blur-md border border-white/30 dark:border-white/10">
+              <Card key={i} className="bg-card text-card-foreground border border-border">
                 <CardHeader>
                   <Skeleton className="h-5 w-3/4 mb-2" />
                   <Skeleton className="h-4 w-1/2" />
@@ -221,6 +254,9 @@ export default function DashboardPage() {
             <div className="flex items-center space-x-2">
               <Shield className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm text-muted-foreground">{user?.name}</span>
+              <Badge variant="outline" className="ml-2">
+                {planSlug === "free" ? "Free" : planSlug === "plus" ? "Plus" : "Pro"}
+              </Badge>
             </div>
             <Link href="/dashboard/profile">
               <Button variant="outline" size="sm">
@@ -231,6 +267,7 @@ export default function DashboardPage() {
               <LogOut className="h-4 w-4 mr-2" />
               {t("logout")}
             </Button>
+            <NotificationsBell />
             <ThemeToggle />
             <LanguageSwitch />
           </div>
@@ -252,25 +289,38 @@ export default function DashboardPage() {
 
         {/* Resume CTA + Tip of the Day */}
         <div className="grid md:grid-cols-3 gap-6 mb-8">
-          <Card className="md:col-span-2 bg-white/70 dark:bg-card border border-white/30 dark:border-white/10">
+          <Card className="md:col-span-2 bg-card text-card-foreground border border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t("resumeWhereLeft")}</CardTitle>
             </CardHeader>
             <CardContent>
               {(() => {
                 const resume = getResumeModule()
+                const locked = resume?.tier === "pro" && planSlug === "free"
                 return resume ? (
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-xl font-semibold mb-1 text-foreground">{resume.title}</div>
+                      <div className="text-xl font-semibold mb-1 text-foreground flex items-center gap-2">
+                        {resume.title}
+                        {resume.tier === "pro" && <Badge variant="outline">PRO</Badge>}
+                        {locked && <Lock className="h-4 w-4" />}
+                      </div>
                       <div className="text-sm text-muted-foreground">{resume.description}</div>
                     </div>
-                    <Link href={`/modules/${resume.id}`} onClick={() => localStorage.setItem("lastModuleId", String(resume.id))}>
-                      <Button>
-                        <Play className="h-4 w-4 mr-2" />
-                        {t("continue")}
-                      </Button>
-                    </Link>
+                    {locked ? (
+                      <Link href="/dashboard/subscription">
+                        <Button>
+                          <Lock className="h-4 w-4 mr-2" /> Upgrade
+                        </Button>
+                      </Link>
+                    ) : (
+                      <Link href={`/modules/${resume.id}`} onClick={() => localStorage.setItem("lastModuleId", String(resume.id))}>
+                        <Button>
+                          <Play className="h-4 w-4 mr-2" />
+                          {t("continue")}
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <div className="text-muted-foreground">—</div>
@@ -278,7 +328,7 @@ export default function DashboardPage() {
               })()}
             </CardContent>
           </Card>
-          <Card className="bg-white/70 dark:bg-card border border-white/30 dark:border-white/10">
+          <Card className="bg-card text-card-foreground border border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center">
                 <Lightbulb className="h-4 w-4 mr-2 text-amber-500" />
@@ -310,7 +360,7 @@ export default function DashboardPage() {
 
         {/* Progress Overview */}
         <div className="grid md:grid-cols-4 gap-6 mb-8">
-          <Card className="bg-white/70 dark:bg-card border border-white/30 dark:border-white/10">
+          <Card className="bg-card text-card-foreground border border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t("overallProgress")}</CardTitle>
             </CardHeader>
@@ -325,7 +375,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+          <Card className="bg-card text-card-foreground border border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t("modulesCompleted")}</CardTitle>
             </CardHeader>
@@ -340,7 +390,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+          <Card className="bg-card text-card-foreground border border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t("modulesPassed")}</CardTitle>
             </CardHeader>
@@ -355,7 +405,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+          <Card className="bg-card text-card-foreground border border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t("availableModules")}</CardTitle>
             </CardHeader>
@@ -367,6 +417,38 @@ export default function DashboardPage() {
                   <div className="text-sm text-muted-foreground">{t("trainingModulesNoun")}</div>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recommended for you */}
+        {reco.length > 0 && (
+          <div className="mb-8">
+            <Card className="bg-card text-card-foreground border border-border">
+              <CardHeader>
+                <CardTitle>Recommended for you</CardTitle>
+                <CardDescription>Based on your progress and difficulty.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {reco.map((m) => (
+                    <ModuleCard key={`reco-${m.id}`} module={m} userPlanSlug={planSlug} />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Quick Challenges */}
+        <div className="mb-8">
+          <Card className="bg-card text-card-foreground border border-border">
+            <CardHeader>
+              <CardTitle>Quick Challenges</CardTitle>
+              <CardDescription>Short interactive exercises to practice. Try the coding puzzle below.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PuzzleCode />
             </CardContent>
           </Card>
         </div>
@@ -427,14 +509,14 @@ export default function DashboardPage() {
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredModules.map((module) => (
-                <ModuleCard key={module.id} module={module} />
+                <ModuleCard key={module.id} module={module} userPlanSlug={planSlug} />
               ))}
             </div>
           )}
         </div>
 
         {/* Quick Actions */}
-        <Card className="bg-white/70 dark:bg-card border border-white/30 dark:border-white/10">
+        <Card className="bg-card text-card-foreground border border-border">
           <CardHeader>
             <CardTitle>{t("quickActions")}</CardTitle>
             <CardDescription>{t("quickActionsDesc")}</CardDescription>
@@ -466,6 +548,12 @@ export default function DashboardPage() {
                 <Button variant="outline" className="h-auto p-4 flex flex-col items-center space-y-2 bg-transparent w-full">
                   <TrendingUp className="h-6 w-6" />
                   <span>{t("leaderboard")}</span>
+                </Button>
+              </Link>
+              <Link href="/dashboard/subscription">
+                <Button variant="outline" className="h-auto p-4 flex flex-col items-center space-y-2 bg-transparent w-full">
+                  <span className="text-lg">💳</span>
+                  <span>Subscription</span>
                 </Button>
               </Link>
             </div>

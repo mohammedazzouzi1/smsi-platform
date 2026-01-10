@@ -19,7 +19,7 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --destructive-foreground: #ffffff; /* ensure readable text on destructive bg */
   /* Light mode success/info defaults (for completeness) */
   --success: #16a34a; /* green-600 */
   --success-foreground: #ffffff;
@@ -46,54 +46,54 @@
 
 .dark {
   /* Dark palette mapping per request */
-  --background: #121212; /* bg-[#121212] */
-  --foreground: #E5E7EB; /* text-gray-200 */
+  --background: #0b0b0c; /* deeper base to improve contrast */
+  --foreground: #E6E7EB; /* slightly brighter */
 
   /* Surfaces */
-  --card: #1F2937; /* bg-slate-800 */
-  --card-foreground: #E5E7EB;
-  --popover: #1F2937;
-  --popover-foreground: #E5E7EB;
-  --secondary: #1F2937;
-  --secondary-foreground: #E5E7EB;
-  --muted: #0f172a; /* slate-950-ish for subtle blocks */
-  --muted-foreground: #9CA3AF; /* text-gray-400 */
+  --card: #151718; /* near-neutral with slight elevation */
+  --card-foreground: #E6E7EB;
+  --popover: #151718;
+  --popover-foreground: #E6E7EB;
+  --secondary: #111315; /* for subtle sections */
+  --secondary-foreground: #C8CBD0;
+  --muted: #0e1113; /* very dark muted blocks */
+  --muted-foreground: #9CA3AF; /* gray-400 */
 
   /* Accent / CTA */
   --primary: #3B82F6; /* blue-500 */
   --primary-foreground: #ffffff;
-  --accent: #3B82F6; /* blue-500 for links/ctas */
-  --accent-foreground: #ffffff;
+  --accent: #60A5FA; /* blue-400 for links/ctas */
+  --accent-foreground: #0b1220;
 
   /* Status */
   --destructive: #EF4444; /* red-500 */
   --destructive-foreground: #ffffff;
   --success: #22C55E; /* green-500 */
-  --success-foreground: #052e16; /* readable on green-500 */
-  --info: #F59E0B; /* yellow/amber-500 */
+  --success-foreground: #052e16;
+  --info: #F59E0B; /* amber-500 */
   --info-foreground: #111827;
 
   /* UI chrome */
-  --border: #374151; /* slate-700 */
-  --input: #374151; /* slate-700 */
-  --ring: #3B82F6; /* blue-500 focus ring */
+  --border: #2a2f36; /* darker, cleaner borders */
+  --input: #2a2f36;
+  --ring: #60A5FA; /* blue-400 focus ring for better visibility */
 
-  /* Charts keep vibrant defaults for readability */
-  --chart-1: #60a5fa; /* blue-400 */
-  --chart-2: #22c55e; /* green-500 */
-  --chart-3: #a78bfa; /* violet-400 */
-  --chart-4: #f59e0b; /* amber-500 */
-  --chart-5: #f97316; /* orange-500 */
+  /* Charts remain vibrant */
+  --chart-1: #60a5fa;
+  --chart-2: #22c55e;
+  --chart-3: #a78bfa;
+  --chart-4: #f59e0b;
+  --chart-5: #f97316;
 
   /* Sidebar */
-  --sidebar: #1F2937; /* slate-800 */
-  --sidebar-foreground: #E5E7EB;
-  --sidebar-primary: #3B82F6; /* blue-500 */
+  --sidebar: #14171a;
+  --sidebar-foreground: #E6E7EB;
+  --sidebar-primary: #3B82F6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1F2937;
-  --sidebar-accent-foreground: #E5E7EB;
-  --sidebar-border: #374151;
-  --sidebar-ring: #3B82F6;
+  --sidebar-accent: #151718;
+  --sidebar-accent-foreground: #C8CBD0;
+  --sidebar-border: #22262b;
+  --sidebar-ring: #60A5FA;
 }
 
 @theme inline {
@@ -145,6 +145,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    color-scheme: light dark; /* hint to UA for form controls & scrollbars */
   }
 }
 
@@ -153,4 +154,22 @@
   .surface-solid { @apply bg-card; }
   .surface-glass { @apply bg-card/50 backdrop-blur-md border border-white/30 dark:border-white/10; }
   .text-primary { color: var(--color-foreground); }
+
+  /* Elevation & interactive states */
+  .elevated { box-shadow: 0 6px 24px rgba(0,0,0,0.25); }
+  .interactive-card { transition: background-color .2s ease, border-color .2s ease, transform .15s ease; }
+  .interactive-card:hover { background-color: color-mix(in oklab, var(--card) 90%, white 10%); border-color: color-mix(in oklab, var(--border) 70%, white 30%); }
+  .interactive-card:active { transform: translateY(1px); }
 }
+
+/* Selection styling for better readability */
+::selection {
+  background: color-mix(in oklab, var(--primary) 70%, black 30%);
+  color: var(--primary-foreground);
+}
+
+/* Scrollbar styling (webkit-based, degrades gracefully) */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--border) 60%, white 40%); }

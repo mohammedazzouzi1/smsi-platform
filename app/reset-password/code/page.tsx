@@ -21,6 +21,7 @@ function ResetByCodeInner() {
   const [success, setSuccess] = useState("")
   const [loading, setLoading] = useState(false)
   const [captchaToken, setCaptchaToken] = useState("")
+  const [sendingCode, setSendingCode] = useState(false)
 
   useEffect(() => {
     const qpEmail = searchParams.get("email")
@@ -72,6 +73,41 @@ function ResetByCodeInner() {
     }
   }
 
+  const sendCode = async () => {
+    setError("")
+    setSuccess("")
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(email)) {
+      setError("Enter a valid email to receive the code")
+      return
+    }
+    setSendingCode(true)
+    try {
+      const csrf = document.cookie
+        .split(";")
+        .map((s) => s.trim())
+        .find((c) => c.startsWith("csrf-token="))
+        ?.split("=")[1]
+      const res = await fetch("/api/auth/forgot", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "x-csrf-token": csrf } : {}),
+          ...(captchaToken ? { "x-captcha-token": captchaToken } : {}),
+        },
+        body: JSON.stringify({ email, method: "code" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to send code")
+      setSuccess("If the email exists, a 6-digit reset code has been sent.")
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to send code")
+    } finally {
+      setSendingCode(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-white/60 dark:bg-card/50 backdrop-blur-md">
@@ -97,7 +133,12 @@ function ResetByCodeInner() {
             )}
             {success && <div className="mb-4 text-green-600">{success}</div>}
             <form onSubmit={submit} className="space-y-4">
-              <Input type="email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <div className="space-y-2">
+                <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Button type="button" variant="outline" className="w-full" onClick={sendCode} disabled={sendingCode}>
+                  {sendingCode ? "Sending..." : "Send code to email"}
+                </Button>
+              </div>
               <Input type="text" inputMode="numeric" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => onCodeChange(e.target.value)} required autoFocus />
               <Input type="password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               <Input type="password" placeholder="Confirm password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />

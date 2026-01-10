@@ -6,6 +6,8 @@ import { validatePassword } from "@/lib/auth"
 import { z } from "zod"
 import { assertCsrf } from "@/lib/security/csrf"
 import { verifyCaptcha } from "@/lib/security/captcha"
+import { PlanModel } from "@/lib/models/Plan"
+import { SubscriptionModel } from "@/lib/models/Subscription"
 
 // Registration schema validation
 const registerSchema = z.object({
@@ -16,6 +18,8 @@ const registerSchema = z.object({
   consent_rgpd: z.boolean().refine((val) => val === true, "RGPD consent is required"),
   verificationToken: z.string().optional(),
   verificationCode: z.string().optional(), // 6-digit code
+  planSlug: z.string().optional(),
+  planInterval: z.enum(["month", "year"]).optional().default("month"),
 }).refine((data) => !!(data.verificationToken || data.verificationCode), {
   message: "Provide a verification token or code",
   path: ["verificationToken"],
@@ -39,7 +43,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Validation failed", details: validation.error.errors }, { status: 400 })
     }
 
-    const { name, email, password, confirmPassword, consent_rgpd, verificationToken, verificationCode } =
+    const { name, email, password, confirmPassword, consent_rgpd, verificationToken, verificationCode, planSlug, planInterval } =
       validation.data
 
     // Check password confirmation
@@ -80,6 +84,14 @@ export async function POST(request: NextRequest) {
       password,
       consent_rgpd,
     })
+
+    // Optional: create initial subscription if a plan was chosen during registration
+    if (planSlug) {
+      const plan = await PlanModel.findBySlug(planSlug)
+      if (plan) {
+        await SubscriptionModel.setUserPlan(user.id, plan.id, planInterval || "month")
+      }
+    }
 
     // Return success (without password)
     return NextResponse.json(

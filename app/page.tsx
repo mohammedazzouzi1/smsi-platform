@@ -30,7 +30,31 @@ export default function HomePage() {
       </header>
 
       {/* Hero Section */}
-      <section className="py-20 px-4">
+      <section className="relative py-24 px-4 overflow-hidden">
+        {/* Galaxy background */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 pointer-events-none">
+          {/* Nebula glows */}
+          <motion.div
+            className="absolute -top-40 -left-40 h-[600px] w-[600px] rounded-full bg-[radial-gradient(circle_at_center,rgba(59,130,246,0.45),transparent_60%)] blur-3xl"
+            initial={{ opacity: 0.45, scale: 1 }}
+            animate={{ opacity: 0.6, scale: 1.06, x: 12, y: 8 }}
+            transition={{ duration: 22, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
+          />
+          <motion.div
+            className="absolute -bottom-40 -right-40 h-[700px] w-[700px] rounded-full bg-[radial-gradient(circle_at_center,rgba(168,85,247,0.40),transparent_60%)] blur-3xl"
+            initial={{ opacity: 0.4, scale: 1 }}
+            animate={{ opacity: 0.55, scale: 1.05, x: -10, y: -6 }}
+            transition={{ duration: 24, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
+          />
+          {/* Vignette/space darkness */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.65),transparent_60%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.85),transparent_65%)]" />
+          {/* subtle diagonal tint */}
+          <div className="absolute inset-0 bg-gradient-to-br from-transparent via-blue-500/10 to-transparent blur-2xl" />
+          {/* Star field */}
+          <div className="absolute inset-0 opacity-30 dark:opacity-60 mix-blend-screen">
+            <div className="h-full w-full bg-[radial-gradient(white_1px,transparent_1px)] [background-size:4px_4px]" />
+          </div>
+        </div>
         <div className="container mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
@@ -91,7 +115,7 @@ export default function HomePage() {
             </motion.div>
 
             <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: 0.1 }}>
-            <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+            <Card className="bg-white/70 dark:bg-card/50 backdrop-blur-md border border-white/30 dark:border-white/10">
               <CardHeader>
                 <Award className="h-12 w-12 text-yellow-600 mb-4" />
                 <CardTitle>Certificats numériques</CardTitle>
@@ -103,7 +127,7 @@ export default function HomePage() {
             </motion.div>
 
             <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: 0.15 }}>
-            <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+            <Card className="bg-white/70 dark:bg-card/50 backdrop-blur-md border border-white/30 dark:border-white/10">
               <CardHeader>
                 <Lock className="h-12 w-12 text-red-600 mb-4" />
                 <CardTitle>Conformité</CardTitle>
@@ -115,7 +139,7 @@ export default function HomePage() {
             </motion.div>
 
             <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: 0.2 }}>
-            <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+            <Card className="bg-white/70 dark:bg-card/50 backdrop-blur-md border border-white/30 dark:border-white/10">
               <CardHeader>
                 <Users className="h-12 w-12 text-purple-600 mb-4" />
                 <CardTitle>Gestion des utilisateurs</CardTitle>
@@ -127,7 +151,7 @@ export default function HomePage() {
             </motion.div>
 
             <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: 0.25 }}>
-            <Card className="bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/30 dark:border-white/10">
+            <Card className="bg-white/70 dark:bg-card/50 backdrop-blur-md border border-white/30 dark:border-white/10">
               <CardHeader>
                 <Shield className="h-12 w-12 text-indigo-600 mb-4" />
                 <CardTitle>Sécurité d'abord</CardTitle>
@@ -190,7 +214,7 @@ export default function HomePage() {
           <p className="text-muted-foreground mb-4">
             Secure, compliant cybersecurity awareness training for modern organizations.
           </p>
-          <p className="text-sm text-muted-foreground">© 2025 SMSI Platform. Sécurité et conformité par design.</p>
+          <p className="text-sm text-muted-foreground"> 2025 SMSI Platform. Sécurité et conformité par design.</p>
         </div>
       </footer>
     </div>

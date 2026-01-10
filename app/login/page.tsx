@@ -71,6 +71,19 @@ export default function LoginPage() {
       if (data.user.role === "admin") {
         router.push("/admin/dashboard")
       } else {
+        // Check subscription status before sending to dashboard
+        try {
+          const subRes = await fetch("/api/subscriptions/me", { credentials: "include" })
+          if (subRes.ok) {
+            const subData = await subRes.json()
+            if (!subData?.subscription?.plan) {
+              router.push("/dashboard/subscription")
+              return
+            }
+          }
+        } catch (_) {
+          // ignore and fallback to dashboard
+        }
         router.push("/dashboard")
       }
     } catch (error) {
@@ -121,6 +134,19 @@ export default function LoginPage() {
           if (user?.role === "admin") {
             router.push("/admin/dashboard")
           } else {
+            // Check subscription status before sending to dashboard
+            try {
+              const subRes = await fetch("/api/subscriptions/me", { credentials: "include" })
+              if (subRes.ok) {
+                const subData = await subRes.json()
+                if (!subData?.subscription?.plan) {
+                  router.push("/dashboard/subscription")
+                  return
+                }
+              }
+            } catch (_) {
+              // ignore and fallback to dashboard
+            }
             router.push("/dashboard")
           }
         } else {

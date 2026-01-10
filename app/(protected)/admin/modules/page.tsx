@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { BackButton } from "@/components/ui/back-button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toast } from "@/hooks/use-toast"
 
 interface ModuleItem {
   id: number
@@ -14,12 +16,14 @@ interface ModuleItem {
   description: string | null
   difficulty_level: "beginner" | "intermediate" | "advanced"
   duration_minutes: number
+  tier: "free" | "pro"
 }
 
 export default function AdminModulesPage() {
   const router = useRouter()
   const [modules, setModules] = useState<ModuleItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [savingId, setSavingId] = useState<number | null>(null)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -38,15 +42,48 @@ export default function AdminModulesPage() {
 
   async function fetchModules() {
     try {
-      const res = await fetch("/api/modules")
+      // Use admin endpoint to receive full module info including tier
+      const res = await fetch("/api/admin/modules")
       if (!res.ok) throw new Error("Failed to fetch modules")
       const data = await res.json()
-      setModules(data.modules || [])
+      setModules((data.modules || []).map((m: any) => ({
+        id: m.id,
+        title: m.title,
+        description: m.description ?? null,
+        difficulty_level: m.difficulty_level,
+        duration_minutes: m.duration_minutes,
+        tier: m.tier ?? "free",
+      })))
     } catch (e) {
       setError("Failed to load modules")
       console.error(e)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function updateTier(id: number, nextTier: "free" | "pro") {
+    const prev = modules
+    // optimistic update
+    setModules((mods) => mods.map((m) => (m.id === id ? { ...m, tier: nextTier } : m)))
+    setSavingId(id)
+    try {
+      const res = await fetch("/api/admin/modules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, tier: nextTier }),
+      })
+      if (!res.ok) {
+        throw new Error("Failed to update module tier")
+      }
+      toast({ title: "Saved", description: "Module tier updated." })
+    } catch (err) {
+      console.error(err)
+      // revert on failure
+      setModules(prev)
+      toast({ title: "Error", description: "Could not update module tier.", variant: "destructive" as any })
+    } finally {
+      setSavingId(null)
     }
   }
 
@@ -73,15 +110,35 @@ export default function AdminModulesPage() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {modules.map((m) => (
-            <Card key={m.id}>
+            <Card key={m.id} className="flex flex-col">
               <CardHeader>
-                <CardTitle className="text-lg">{m.title}</CardTitle>
+                <CardTitle className="text-lg flex items-center justify-between">
+                  <span>{m.title}</span>
+                </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="grow">
                 <p className="text-sm text-gray-600 mb-3 line-clamp-3">{m.description || "No description"}</p>
                 <div className="text-sm text-gray-500 mb-4">
                   {m.difficulty_level} • {m.duration_minutes} min
                 </div>
+
+                <div className="flex items-center gap-2 mb-4">
+                  <span className="text-sm text-gray-600">Tier:</span>
+                  <Select
+                    value={m.tier}
+                    onValueChange={(val) => updateTier(m.id, val as "free" | "pro")}
+                    disabled={savingId === m.id}
+                  >
+                    <SelectTrigger size="sm" className="min-w-[130px]">
+                      <SelectValue placeholder="Select tier" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="free">Free</SelectItem>
+                      <SelectItem value="pro">Pro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <Link href={`/modules/${m.id}`}>
                   <Button variant="outline">View</Button>
                 </Link>
@@ -95,5 +152,3 @@ export default function AdminModulesPage() {
     </div>
   )
 }
-
-

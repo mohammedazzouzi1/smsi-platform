@@ -11,6 +11,12 @@ const createModuleSchema = z.object({
   duration_minutes: z.number().min(5).max(180).default(30),
   difficulty_level: z.enum(["beginner", "intermediate", "advanced"]).default("beginner"),
   is_active: z.boolean().default(true),
+  tier: z.enum(["free", "pro"]).default("free"),
+})
+
+const updateTierSchema = z.object({
+  id: z.number().int().positive(),
+  tier: z.enum(["free", "pro"]),
 })
 
 // Get all modules (admin only)
@@ -52,5 +58,24 @@ export const POST = requireRole("admin")(async (request) => {
   } catch (error) {
     console.error("Create module error:", error)
     return NextResponse.json({ error: "Failed to create module" }, { status: 500 })
+  }
+})
+
+// Update module tier (admin only)
+export const PATCH = requireRole("admin")(async (request) => {
+  try {
+    const body = await request.json()
+    const parsed = updateTierSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Validation failed", details: parsed.error.errors }, { status: 400 })
+    }
+
+    const { id, tier } = parsed.data
+    await ModuleModel.update(id, { tier })
+
+    return NextResponse.json({ message: "Module tier updated" })
+  } catch (error) {
+    console.error("Update module tier error:", error)
+    return NextResponse.json({ error: "Failed to update module" }, { status: 500 })
   }
 })

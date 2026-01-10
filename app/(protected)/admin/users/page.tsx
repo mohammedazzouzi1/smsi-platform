@@ -12,6 +12,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ArrowLeft, Search, UserPlus, MoreHorizontal, Edit, Trash2, Shield } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toast } from "@/hooks/use-toast"
 
 interface User {
   id: number
@@ -20,6 +22,10 @@ interface User {
   role: "user" | "admin"
   last_login: string | null
   created_at: string
+  // enriched by API
+  plan_slug?: "free" | "plus" | "pro"
+  plan_name?: string
+  plan_status?: string | null
 }
 
 export default function AdminUsersPage() {
@@ -28,6 +34,7 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
+  const [savingUserId, setSavingUserId] = useState<number | null>(null)
 
   useEffect(() => {
     // Check if user is admin
@@ -86,6 +93,28 @@ export default function AdminUsersPage() {
     } catch (error) {
       setError("Failed to delete user")
       console.error("Delete user error:", error)
+    }
+  }
+
+  const handleChangePlan = async (userId: number, plan_slug: "free" | "plus" | "pro") => {
+    const prev = users
+    setSavingUserId(userId)
+    // optimistic update
+    setUsers((curr) => curr.map((u) => (u.id === userId ? { ...u, plan_slug, plan_name: plan_slug === "free" ? "Free" : plan_slug === "plus" ? "Plus" : "Pro" } : u)))
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, plan_slug, billing_interval: "month" }),
+      })
+      if (!res.ok) throw new Error("Failed to update user plan")
+      toast({ title: "Saved", description: "User plan updated." })
+    } catch (e) {
+      console.error(e)
+      setUsers(prev)
+      toast({ title: "Error", description: "Could not update user plan.", variant: "destructive" as any })
+    } finally {
+      setSavingUserId(null)
     }
   }
 
@@ -167,6 +196,7 @@ export default function AdminUsersPage() {
                 <TableRow>
                   <TableHead>User</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead>Plan</TableHead>
                   <TableHead>Last Login</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -189,6 +219,27 @@ export default function AdminUsersPage() {
                         {user.role === "admin" && <Shield className="h-3 w-3 mr-1" />}
                         {user.role}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Select
+                          value={(user.plan_slug || "free")}
+                          onValueChange={(val) => handleChangePlan(user.id, val as "free" | "plus" | "pro")}
+                          disabled={savingUserId === user.id}
+                        >
+                          <SelectTrigger size="sm" className="min-w-[140px]">
+                            <SelectValue placeholder="Select plan" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="free">Free</SelectItem>
+                            <SelectItem value="plus">Plus</SelectItem>
+                            <SelectItem value="pro">Pro</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        {user.plan_status && (
+                          <Badge variant="outline" className="text-xs">{user.plan_status}</Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {user.last_login ? (

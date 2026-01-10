@@ -18,10 +18,43 @@ yarn-error.log*
 
 # env files
 .env*
+!.env.example
 
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
+
+# OS/IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE directories
+.idea/
+.vscode/
+
+# logs
+*.log
+
+# temp artifacts
+.turbo/
+coverage/
+.eslintcache
+.swc/
+.pnpm-store/
+
+# editor temp files
+*.swp
+*.swo
+*~
+
+# sensitive files
+*.pem
+*.key
+*.crt
+
+# local Docker bind-mount data dirs
+db_data/
+redis_data/

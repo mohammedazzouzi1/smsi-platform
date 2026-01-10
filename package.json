@@ -6,7 +6,8 @@
     "build": "next build",
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "lint": "next lint",
-    "start": "next start"
+    "start": "next start",
+    "vapid:gen": "node scripts/vapid-generate.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -63,11 +64,13 @@
     "react-hook-form": "^7.60.0",
     "react-resizable-panels": "^2.1.7",
     "recharts": "2.15.4",
+    "redis": "^4.7.0",
     "sonner": "^1.7.4",
     "speakeasy": "^2.0.0",
     "swr": "^2.3.6",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
+    "web-push": "^3.6.6",
     "vaul": "^0.9.9",
     "zod": "3.25.67"
   },

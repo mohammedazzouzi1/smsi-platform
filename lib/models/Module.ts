@@ -11,6 +11,7 @@ export interface Module {
   is_active: boolean
   created_at: Date
   updated_at: Date
+  tier: "free" | "pro"
 }
 
 export interface CreateModuleData {
@@ -20,6 +21,7 @@ export interface CreateModuleData {
   duration_minutes?: number
   difficulty_level?: "beginner" | "intermediate" | "advanced"
   is_active?: boolean
+  tier?: "free" | "pro"
 }
 
 export interface ModuleProgress {
@@ -75,6 +77,7 @@ export class ModuleModel {
       is_active: row.is_active,
       created_at: row.created_at,
       updated_at: row.updated_at,
+      tier: row.tier,
       progress: row.completed
         ? {
             module_id: row.id,
@@ -97,11 +100,12 @@ export class ModuleModel {
       duration_minutes = 30,
       difficulty_level = "beginner",
       is_active = true,
+      tier = "free",
     } = moduleData
 
     const query = `
-      INSERT INTO modules (title, description, content, duration_minutes, difficulty_level, is_active)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO modules (title, description, content, duration_minutes, difficulty_level, is_active, tier)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `
 
     const result = await executeQuery(query, [
@@ -111,6 +115,7 @@ export class ModuleModel {
       duration_minutes,
       difficulty_level,
       is_active,
+      tier,
     ])
 
     // Get the created module
@@ -154,6 +159,11 @@ export class ModuleModel {
     if (updates.is_active !== undefined) {
       fields.push("is_active = ?")
       values.push(updates.is_active)
+    }
+
+    if (updates.tier) {
+      fields.push("tier = ?")
+      values.push(updates.tier)
     }
 
     if (fields.length === 0) return

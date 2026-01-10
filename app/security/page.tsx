@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Shield, ExternalLink } from "lucide-react"
 import { useI18n } from "@/lib/i18n"
+import { SecuritySummaryCard } from "@/components/security/SecuritySummaryCard"
 
 export default function SecurityHubPage() {
   const { t } = useI18n()
@@ -23,6 +24,8 @@ export default function SecurityHubPage() {
       </header>
 
       <div className="container mx-auto px-4 py-8 space-y-8">
+        <SecuritySummaryCard />
+
         <Card>
           <CardHeader>
             <CardTitle>{t("securityHub")}</CardTitle>
@@ -61,6 +64,68 @@ export default function SecurityHubPage() {
             </div>
           </CardContent>
         </Card>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Sessions et appareils</CardTitle>
+              <CardDescription>Voir et révoquer les connexions actives</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Bientôt: liste des sessions et bouton révoquer</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Authentification à deux facteurs (2FA)</CardTitle>
+              <CardDescription>Activer TOTP et gérer les codes de secours</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Bientôt: QR code TOTP, saisie du code, gestion 2FA</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Passkeys (WebAuthn)</CardTitle>
+              <CardDescription>Enregistrer et gérer vos clés de sécurité</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Bientôt: enregistrement/suppression de passkeys</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Mot de passe</CardTitle>
+              <CardDescription>Changer votre mot de passe</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Bientôt: formulaire de changement avec zxcvbn</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Alertes de sécurité</CardTitle>
+              <CardDescription>Recevoir un e-mail pour les connexions suspectes</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Bientôt: interrupteur d'activation et préférences</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Activité récente</CardTitle>
+              <CardDescription>Derniers événements liés à la sécurité</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Bientôt: liste des événements avec pagination</div>
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="text-right">
           <Link href="/dashboard">
