@@ -89,4 +89,3 @@ docker compose up --build
   - Use least privilege DB users in production (avoid using MySQL root).
 =======
 # smsi-platform
->>>>>>> b9e469bada3e4f1158be7cbfba4ec367e2bd157f
