@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SMSI Platform
 
 SMSI Platform is a Next.js-based Information Security Management System (ISMS) platform focused on security awareness, compliance support, and auditability.
@@ -86,3 +87,6 @@ docker compose up --build
   - Rotate secrets if they are ever exposed.
 - Access control:
   - Use least privilege DB users in production (avoid using MySQL root).
+=======
+# smsi-platform
+>>>>>>> b9e469bada3e4f1158be7cbfba4ec367e2bd157f
